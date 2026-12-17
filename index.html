@@ -102,6 +102,49 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--verde2);border-c
 .carregando{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite;vertical-align:-3px}
 @keyframes gira{to{transform:rotate(360deg)}}
 input[type=file]{display:none}
+.btrank{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:linear-gradient(135deg,#1d5c4d,#2b7a66);color:#fff;border:0;border-radius:14px;padding:14px 16px;margin-bottom:6px;cursor:pointer}
+.btrank .ic{font-size:30px}
+.btrank b{display:block;font-size:17px}
+.btrank span{font-size:13px;opacity:.85}
+.filtros select{margin-bottom:4px}
+.rk{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--borda);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.rk.top1{border-color:#e6c34a;background:#fffbea}
+.rk.top2{border-color:#c9ced4;background:#f7f8f9}
+.rk.top3{border-color:#d9a477;background:#fdf6f0}
+.rk .pos{min-width:38px;text-align:center;font-weight:800;font-size:17px;color:var(--verde)}
+.rk .pos.med{font-size:26px}
+.rk .meio{flex:1;min-width:0}
+.rk .nome{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk .sub{font-size:12px;color:var(--suave);margin-top:2px}
+.rk .trilho{height:6px;background:#e8eeeb;border-radius:4px;margin-top:6px;overflow:hidden}
+.rk .trilho i{display:block;height:100%;background:var(--verde2);border-radius:4px}
+.rk .valor{text-align:right;min-width:62px}
+.rk .valor b{display:block;font-size:19px;color:var(--verde)}
+.rk .valor span{font-size:12px;color:var(--suave)}
+.rk.fora{opacity:.7}
+.sala .rk{padding:14px 16px}
+.sala .rk .nome{font-size:21px}
+.sala .rk .pos{font-size:22px;min-width:46px}
+.sala .rk .pos.med{font-size:34px}
+.sala .rk .valor b{font-size:24px}
+.regra{font-size:13px;color:var(--suave);line-height:1.5}
+.av{flex:none;width:42px;height:42px;border-radius:50%;object-fit:cover;background:var(--claro);color:var(--verde);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;border:2px solid #fff;box-shadow:0 0 0 1px var(--borda)}
+.av.p{width:30px;height:30px;font-size:12px}
+.av.g{width:110px;height:110px;font-size:28px}
+.fichatopo{display:flex;gap:14px;align-items:center}
+.fichatopo .meio{flex:1;min-width:0}
+.caro{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.caro .cel{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:8px 6px 10px;text-align:center;cursor:pointer;position:relative}
+.caro .cel .ft{width:100%;aspect-ratio:1/1;border-radius:10px;object-fit:cover;background:var(--claro);display:flex;align-items:center;justify-content:center;color:var(--suave);font-size:28px}
+.caro .cel .nm{font-size:13px;font-weight:600;margin-top:6px;line-height:1.25;word-break:break-word}
+.caro .cel .nr{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:700;border-radius:8px;padding:1px 6px}
+.caro .cel.sem{border-style:dashed}
+.caro .cel .pd{position:absolute;top:12px;right:12px;background:#f0b429;color:#3b2a00;font-size:11px;font-weight:700;border-radius:8px;padding:1px 6px}
+.seq{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;padding:24px;text-align:center}
+.seq .qual{font-size:14px;opacity:.75}
+.seq .quem{font-size:26px;font-weight:700;margin:10px 0 6px}
+.seq img{width:200px;height:200px;border-radius:50%;object-fit:cover;margin:14px 0;border:3px solid #fff}
+.seq .btn{min-width:220px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -127,6 +170,12 @@ const PARTICIPACAO = ['Boa', 'Regular', 'Pouca'];
 const MAX_FOTOS = 6;          // fotos por registro
 const LADO_MAX = 1600;        // pixels do maior lado da foto reduzida
 const QUALIDADE = 0.72;       // qualidade JPEG
+
+const PERIODOS = [['ano', 'Este ano'], ['30', 'Últimos 30 dias'], ['7', 'Últimos 7 dias']];
+const ORDENS = [['pontos', 'Pontuação'], ['freq', 'Frequência']];
+const TOP_SALA = 10;          // quantos aparecem no modo sala
+const ROSTO_LADO = 360;       // pixels da foto de rosto (quadrada)
+const ROSTO_QUAL = 0.75;      // qualidade JPEG da foto de rosto
 
 const LS = { url: 'acomp_url', chave: 'acomp_chave', dados: 'acomp_dados', dia: 'acomp_dia_' };
 
@@ -176,24 +225,33 @@ const DB = {
   abrir() {
     if (this.db) return Promise.resolve(this.db);
     return new Promise((res, rej) => {
-      const q = indexedDB.open('acompanhamento', 1);
-      q.onupgradeneeded = () => q.result.createObjectStore('fila', { keyPath: 'uid' });
+      const q = indexedDB.open('acompanhamento', 2);
+      q.onupgradeneeded = () => {
+        const db = q.result;
+        if (!db.objectStoreNames.contains('fila')) db.createObjectStore('fila', { keyPath: 'uid' });
+        if (!db.objectStoreNames.contains('rostos')) db.createObjectStore('rostos', { keyPath: 'id' });
+      };
       q.onsuccess = () => { this.db = q.result; res(q.result); };
       q.onerror = () => rej(q.error);
     });
   },
-  async op(modo, fn) {
+  async op(modo, fn, loja) {
     const db = await this.abrir();
+    loja = loja || 'fila';
     return new Promise((res, rej) => {
-      const tx = db.transaction('fila', modo);
-      const q = fn(tx.objectStore('fila'));
+      const tx = db.transaction(loja, modo);
+      const q = fn(tx.objectStore(loja));
       tx.oncomplete = () => res(q ? q.result : undefined);
       tx.onerror = () => rej(tx.error);
     });
   },
   put(item) { return this.op('readwrite', s => s.put(item)); },
   del(uid) { return this.op('readwrite', s => s.delete(uid)); },
-  todos() { return this.op('readonly', s => s.getAll()); }
+  todos() { return this.op('readonly', s => s.getAll()); },
+  rostoPut(item) { return this.op('readwrite', s => s.put(item), 'rostos'); },
+  rostoDel(id) { return this.op('readwrite', s => s.delete(id), 'rostos'); },
+  rostosTodos() { return this.op('readonly', s => s.getAll(), 'rostos'); },
+  rostosLimpar() { return this.op('readwrite', s => s.clear(), 'rostos'); }
 };
 
 let FILA = [];
@@ -216,7 +274,14 @@ async function enviarFila() {
   try {
     for (const it of FILA.slice()) {
       try {
-        await api('salvar', { registro: it });
+        if (it.tipo === 'rosto') {
+          const j = await api('salvarRosto', { alunoId: it.alunoId, base64: it.base64 });
+          const c = ROSTOS[it.alunoId];
+          if (c && c.foto === 'pendente' && c.uid === it.uid) { c.foto = j.foto; delete c.uid; await DB.rostoPut(c); }
+          const al = alunoPorId(it.alunoId); if (al) al.foto = j.foto;
+        } else {
+          await api('salvar', { registro: it });
+        }
         await DB.del(it.uid);
         enviados++;
       } catch (e) {
@@ -235,8 +300,8 @@ async function enviarFila() {
   if (problema) setTimeout(() => toast(problema, 4000), enviados ? 2700 : 0);
   const va = VISTA.atual;
   if (enviados && va && va.tipo === 'pendentes') desenhar();
-  if (enviados && va && va.tipo === 'aluno' && alunoPorId(va.id)) carregarHistorico(alunoPorId(va.id), va);
-  if (enviados) carregarDados(true);
+  if (enviados && va && va.tipo === 'aluno' && alunoPorId(va.id) && $('#hist')) carregarHistorico(alunoPorId(va.id), va);
+  if (enviados) { Object.keys(RANK).forEach(k => delete RANK[k]); carregarDados(true); }
 }
 
 window.addEventListener('online', () => enviarFila());
@@ -253,6 +318,9 @@ async function carregarDados(silencioso) {
     DADOS = { turmas: j.turmas, alunos: j.alunos, em: Date.now() };
     localStorage.setItem(LS.dados, JSON.stringify(DADOS));
     if (VISTA.atual && ['inicio', 'turma'].includes(VISTA.atual.tipo)) desenhar();
+    const va = VISTA.atual;
+    if (va && va.turma) sincronizarRostos(va.turma);
+    else if (va && va.tipo === 'aluno' && alunoPorId(va.id)) sincronizarRostos(alunoPorId(va.id).turma);
     return true;
   } catch (e) {
     if (!silencioso) toast(e.message, 4000);
@@ -300,8 +368,10 @@ function reduzirFoto(arquivo) {
 }
 
 let destinoFotos = null; // função que recebe a lista de dataURLs
-function pedirFotos(origem, destino) {
+let reduzirCom = null;
+function pedirFotos(origem, destino, reduzir) {
   destinoFotos = destino;
+  reduzirCom = reduzir || reduzirFoto;
   const inp = origem === 'camera' ? $('#arqCamera') : $('#arqGaleria');
   inp.value = '';
   inp.click();
@@ -312,7 +382,7 @@ async function aoEscolherFotos(ev) {
   toast('Preparando foto...');
   const urls = [];
   for (const a of arqs) {
-    try { urls.push(await reduzirFoto(a)); } catch (e) { toast(e.message); }
+    try { urls.push(await reduzirCom(a)); } catch (e) { toast(e.message); }
   }
   destinoFotos(urls);
 }
@@ -362,7 +432,7 @@ $('#btFila').onclick = () => { if (!VISTA.atual || VISTA.atual.tipo !== 'pendent
 function desenhar() {
   const v = VISTA.atual;
   $('#btVoltar').classList.toggle('oculto', VISTA.pilha.length <= 1);
-  const telas = { config: telaConfig, inicio: telaInicio, turma: telaTurma, aluno: telaAluno, lote: telaLote, pendentes: telaPendentes };
+  const telas = { config: telaConfig, inicio: telaInicio, turma: telaTurma, aluno: telaAluno, lote: telaLote, pendentes: telaPendentes, ranking: telaRanking, carometro: telaCarometro };
   (telas[v.tipo] || telaInicio)(v);
 }
 
@@ -384,7 +454,7 @@ function telaConfig() {
     </div>
     <div class="cartao">
       <h2>Neste aparelho</h2>
-      <p class="aviso">A lista de alunos fica guardada no aparelho para a página funcionar mesmo com a internet fraca. Registros feitos sem internet esperam na fila e são enviados depois.</p>
+      <p class="aviso">A lista de alunos e as fotos dos alunos ficam guardadas no aparelho para a página funcionar mesmo com a internet fraca. Registros feitos sem internet esperam na fila e são enviados depois.</p>
       <div class="linha" style="margin-top:10px">
         <button class="btn sec" id="cfAtualizar">Atualizar lista de alunos</button>
         <button class="btn perigo" id="cfSair">Desligar este aparelho</button>
@@ -416,8 +486,10 @@ function telaConfig() {
   $('#cfSair').onclick = async () => {
     await atualizarFila();
     const aviso = FILA.length ? 'Há ' + FILA.length + ' registro(s) ainda não enviados, que serão perdidos. ' : '';
-    if (!confirm(aviso + 'Apagar endereço, chave e lista de alunos deste aparelho?')) return;
+    if (!confirm(aviso + 'Apagar endereço, chave, lista e fotos dos alunos deste aparelho?')) return;
     for (const it of FILA) await DB.del(it.uid);
+    try { await DB.rostosLimpar(); } catch (e) { /* nada */ }
+    Object.keys(ROSTOS).forEach(k => delete ROSTOS[k]);
     Object.keys(localStorage).filter(k => k.indexOf('acomp_') === 0).forEach(k => localStorage.removeItem(k));
     DADOS = null; await atualizarFila();
     toast('Aparelho desligado.');
@@ -438,7 +510,7 @@ function telaInicio() {
   }
   const porDisc = {};
   DADOS.turmas.forEach(t => { (porDisc[t.disciplina] = porDisc[t.disciplina] || []).push(t); });
-  let h = '';
+  let h = `<button class="btrank" id="btRanking"><span class="ic">&#127942;</span><div><b>Ranking dos alunos</b><span>Pontuação geral e por turma</span></div></button>`;
   Object.keys(porDisc).forEach(d => {
     h += `<div class="secao">${esc(d)}</div><div class="grade">`;
     porDisc[d].forEach(t => {
@@ -452,6 +524,7 @@ function telaInicio() {
   $('#app').innerHTML = h;
   $('#app').querySelectorAll('.turma').forEach(el => el.onclick = () => ir({ tipo: 'turma', turma: el.dataset.t, disc: el.dataset.d }));
   $('#btAtual').onclick = async () => { if (await carregarDados()) toast('Lista atualizada.'); };
+  $('#btRanking').onclick = () => ir({ tipo: 'ranking', turma: '', disc: '', periodo: 'ano', ordem: 'pontos' });
 }
 
 /* ================================================================
@@ -461,12 +534,16 @@ function telaTurma(v) {
   $('#titulo').textContent = v.disc + ' ' + v.turma;
   const alunos = alunosDa(v.turma);
   const pend = {};
-  FILA.forEach(f => { pend[f.alunoId] = (pend[f.alunoId] || 0) + 1; });
+  FILA.forEach(f => { if (f.tipo !== 'rosto') pend[f.alunoId] = (pend[f.alunoId] || 0) + 1; });
   const dia = diaGet(v.turma, v.disc);
   let h = `<div class="cartao">
       <button class="btn largo" id="btLote">Registrar atividade da turma</button>
       <p class="aviso" style="margin:10px 2px 0">Marque de uma vez quem fez, quem fez em parte e quem faltou, e fotografe os cadernos. Para um aluno só, toque no nome.</p>
       ${dia && dia.atividade ? `<p class="aviso" style="margin:8px 2px 0">Atividade de hoje: <b>${esc(dia.atividade)}</b></p>` : ''}
+      <div class="linha" style="margin-top:10px">
+        <button class="btn sec" id="btCaro">&#128248; Carômetro</button>
+        <button class="btn sec" id="btRankTurma">&#127942; Ranking</button>
+      </div>
     </div>
     <input type="search" id="busca" placeholder="Buscar aluno" style="margin-bottom:10px" value="${esc(v.busca || '')}">
     <ul class="lista" id="listaAlunos"></ul>`;
@@ -478,9 +555,9 @@ function telaTurma(v) {
     const vis = alunos.filter(a => !q || a.nome.toLowerCase().includes(q) || String(a.num) === q);
     ul.innerHTML = vis.length ? vis.map(a => `
       <li class="item" data-id="${esc(a.id)}">
-        <div class="num">${esc(a.num || '?')}</div>
+        ${avatar(a)}
         <div class="meio"><div class="nome">${esc(a.nome)}</div>
-          <div class="sub">${a.total} registro${a.total === 1 ? '' : 's'}${a.naoFez ? ' · ' + a.naoFez + ' não fez' : ''}${pend[a.id] ? ' · <span class="selo pend">' + pend[a.id] + ' na fila</span>' : ''}</div></div>
+          <div class="sub">${a.num ? 'nº ' + esc(a.num) + ' · ' : ''}${a.total} registro${a.total === 1 ? '' : 's'}${a.naoFez ? ' · ' + a.naoFez + ' não fez' : ''}${pend[a.id] ? ' · <span class="selo pend">' + pend[a.id] + ' na fila</span>' : ''}</div></div>
         <div class="seta">&#8250;</div>
       </li>`).join('') : '<li class="vazio">Nenhum aluno encontrado.</li>';
     ul.querySelectorAll('.item').forEach(el => el.onclick = () => ir({ tipo: 'aluno', id: el.dataset.id, disc: v.disc }));
@@ -488,6 +565,9 @@ function telaTurma(v) {
   $('#busca').oninput = pinta;
   pinta();
   $('#btLote').onclick = () => ir({ tipo: 'lote', turma: v.turma, disc: v.disc });
+  $('#btRankTurma').onclick = () => ir({ tipo: 'ranking', turma: v.turma, disc: '', periodo: 'ano', ordem: 'pontos' });
+  $('#btCaro').onclick = () => ir({ tipo: 'carometro', turma: v.turma, disc: v.disc });
+  sincronizarRostos(v.turma);
 }
 
 /* ================================================================
@@ -521,8 +601,11 @@ function telaAluno(v) {
   const f = v.form;
   $('#app').innerHTML = `
     <div class="cartao ficha">
-      <h2>${esc(a.nome)}</h2>
-      <div class="sub">${esc(a.turma)}${a.num ? ' · nº ' + esc(a.num) : ''}</div>
+      <div class="fichatopo">${avatar(a, 'g')}
+        <div class="meio"><h2>${esc(a.nome)}</h2>
+          <div class="sub">${esc(a.turma)}${a.num ? ' · nº ' + esc(a.num) : ''}</div>
+          <div class="acoesreg"><button class="link" id="fRosto">${rostoDe(a) ? 'Trocar foto' : '&#128247; Tirar foto'}</button>
+            ${rostoDe(a) ? '<button class="link verm" id="fRostoDel">Remover foto</button>' : ''}</div></div></div>
       <div class="contagem">
         <span class="cont"><b>${a.total}</b> registros</span>
         <span class="cont"><b>${a.fez}</b> fez</span>
@@ -558,6 +641,12 @@ function telaAluno(v) {
     <div class="secao">Histórico</div>
     <div id="hist"><p class="vazio"><span class="carregando"></span></p></div>`;
 
+  $('#fRosto').onclick = () => tirarRosto(a, () => {
+    const el = document.querySelector('.fichatopo .av'); if (el) el.outerHTML = avatar(a, 'g');
+    $('#fRosto').textContent = 'Trocar foto';
+  });
+  if ($('#fRostoDel')) $('#fRostoDel').onclick = () => removerRosto(a);
+  if (a.foto && !rostoDe(a)) sincronizarRostos(a.turma);
   const form = $('#form');
   ligarChips(form, (campo, val) => { f[campo] = val; }, true);
   $('#fData').onchange = e => { f.data = e.target.value; };
@@ -604,7 +693,7 @@ function telaAluno(v) {
 
 async function carregarHistorico(a, v) {
   const caixa = $('#hist');
-  const pend = FILA.filter(x => x.alunoId === a.id);
+  const pend = FILA.filter(x => x.alunoId === a.id && x.tipo !== 'rosto');
   const htmlReg = (r, pendente) => `
     <div class="reg">
       <div class="cab"><span>${esc(dataBR(r.dataAula))} · ${esc(r.disciplina)} · ${esc(r.tipo)}</span>
@@ -638,7 +727,7 @@ async function carregarHistorico(a, v) {
     caixa.querySelectorAll('[data-exc]').forEach(b => b.onclick = async () => {
       if (!confirm('Excluir este registro? As fotos dele vão para a lixeira do Drive.')) return;
       b.disabled = true;
-      try { await api('excluir', { uid: b.dataset.exc }); toast('Registro excluído.'); carregarHistorico(a, v); carregarDados(true); }
+      try { await api('excluir', { uid: b.dataset.exc }); Object.keys(RANK).forEach(k => delete RANK[k]); toast('Registro excluído.'); carregarHistorico(a, v); carregarDados(true); }
       catch (e) { b.disabled = false; toast(e.message, 4000); }
     });
   };
@@ -697,7 +786,7 @@ function telaLote(v) {
     const el = document.getElementById('al_' + a.id);
     const fotos = f.fotos[a.id] || [];
     el.innerHTML = `
-      <div class="topoal"><div class="num" style="min-width:28px;height:28px;border-radius:50%;background:var(--claro);color:var(--verde);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">${esc(a.num || '?')}</div>
+      <div class="topoal">${avatar(a, 'p')}
         <div class="nome">${esc(a.nome)}</div>
         <button class="cam" data-acao="cam">&#128247;${fotos.length ? ' ' + fotos.length : ''}</button></div>
       ${chipsHTML('realizacao', REALIZACAO, f.marcas[a.id] || '', true)}
@@ -715,6 +804,7 @@ function telaLote(v) {
   $('#lAlunos').innerHTML = alunos.map(a => `<div class="aluno" id="al_${esc(a.id)}"></div>`).join('') || '<p class="vazio">Nenhum aluno nesta turma.</p>';
   alunos.forEach(pintaAluno);
   contar();
+  sincronizarRostos(v.turma);
 
   $('#lTodosFez').onclick = () => { alunos.forEach(a => { f.marcas[a.id] = 'Fez'; pintaAluno(a); }); contar(); toast('Agora ajuste quem não fez ou faltou.'); };
   $('#lLimpar').onclick = () => { if (!confirm('Limpar todas as marcações e fotos desta tela?')) return; f.marcas = {}; f.fotos = {}; alunos.forEach(pintaAluno); contar(); };
@@ -744,6 +834,302 @@ function telaLote(v) {
 }
 
 /* ================================================================
+   Fotos de rosto dos alunos (carômetro)
+   Ficam guardadas neste aparelho e no Drive, na pasta Fotos dos alunos.
+   ================================================================ */
+const ROSTOS = {};   // id do aluno -> { id, foto, data }
+
+async function carregarRostosLocais() {
+  try { (await DB.rostosTodos()).forEach(r => { ROSTOS[r.id] = r; }); } catch (e) { /* sem IndexedDB */ }
+}
+
+/** dataURL da foto do aluno, se houver uma válida neste aparelho. */
+function rostoDe(a) {
+  const c = a && ROSTOS[a.id];
+  if (!c) return '';
+  return c.foto === 'pendente' || c.foto === a.foto ? c.data : '';
+}
+
+function avatar(a, classe) {
+  const d = rostoDe(a);
+  return d ? `<img class="av ${classe || ''}" src="${d}" alt="">`
+    : `<div class="av ${classe || ''}">${esc(a.num || '?')}</div>`;
+}
+
+/** Corta a foto em quadrado, no centro, e reduz. */
+function reduzirRosto(arquivo) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(arquivo);
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth, h = img.naturalHeight, lado = Math.min(w, h);
+      const sx = (w - lado) / 2, sy = Math.max(0, (h - lado) / 2 - (h > w ? lado * 0.12 : 0)); // retrato: sobe um pouco, onde fica o rosto
+      const c = document.createElement('canvas'); c.width = ROSTO_LADO; c.height = ROSTO_LADO;
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, ROSTO_LADO, ROSTO_LADO);
+      ctx.drawImage(img, sx, sy, lado, lado, 0, 0, ROSTO_LADO, ROSTO_LADO);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', ROSTO_QUAL));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Não consegui abrir essa imagem.')); };
+    img.src = url;
+  });
+}
+
+/** Guarda a foto no aparelho e põe na fila de envio. */
+async function guardarRosto(a, dataUrl) {
+  const uid = novoId();
+  ROSTOS[a.id] = { id: a.id, foto: 'pendente', uid: uid, data: dataUrl };
+  await DB.rostoPut(ROSTOS[a.id]);
+  for (const it of FILA.filter(x => x.tipo === 'rosto' && x.alunoId === a.id)) await DB.del(it.uid);
+  await DB.put({ uid: uid, criado: Date.now(), tipo: 'rosto', alunoId: a.id, alunoNome: a.nome, turma: a.turma, base64: dataUrl.split(',')[1] });
+  await atualizarFila();
+}
+
+function tirarRosto(a, depois) {
+  pedirFotos('camera', async urls => {
+    if (!urls.length) return;
+    await guardarRosto(a, urls[0]);
+    toast('Foto guardada. Enviando...');
+    enviarFila();
+    if (depois) depois(urls[0]); else desenhar();
+  }, reduzirRosto);
+}
+
+async function removerRosto(a) {
+  if (!confirm('Remover a foto de ' + a.nome + '? Ela vai para a lixeira do Drive.')) return;
+  try {
+    for (const it of FILA.filter(x => x.tipo === 'rosto' && x.alunoId === a.id)) await DB.del(it.uid);
+    await atualizarFila();
+    if (a.foto) await api('excluirRosto', { alunoId: a.id });
+    delete ROSTOS[a.id]; await DB.rostoDel(a.id);
+    a.foto = ''; if (DADOS) localStorage.setItem(LS.dados, JSON.stringify(DADOS));
+    toast('Foto removida.');
+    desenhar();
+  } catch (e) { toast(e.rede ? 'Sem internet para remover a foto agora.' : e.message, 4000); }
+}
+
+/** Baixa as fotos que faltam neste aparelho (uma turma por vez). */
+let sincronizando = {};
+async function sincronizarRostos(turma) {
+  if (!DADOS || sincronizando[turma]) return;
+  const alunos = DADOS.alunos.filter(a => a.turma === turma);
+  for (const a of alunos) {
+    const c = ROSTOS[a.id];
+    if (!a.foto && c && c.foto !== 'pendente') { delete ROSTOS[a.id]; DB.rostoDel(a.id); }
+  }
+  const faltam = alunos.filter(a => a.foto && (!ROSTOS[a.id] || (ROSTOS[a.id].foto !== a.foto && ROSTOS[a.id].foto !== 'pendente'))).map(a => a.id);
+  if (!faltam.length) return;
+  sincronizando[turma] = true;
+  let mudou = false;
+  try {
+    for (let i = 0; i < faltam.length; i += 30) {
+      const j = await api('rostos', { ids: faltam.slice(i, i + 30) });
+      for (const id of Object.keys(j.fotos)) {
+        const f = j.fotos[id];
+        if (f.erro || !f.base64) continue;
+        if (ROSTOS[id] && ROSTOS[id].foto === 'pendente') continue;
+        ROSTOS[id] = { id: id, foto: f.foto, data: 'data:image/jpeg;base64,' + f.base64 };
+        await DB.rostoPut(ROSTOS[id]);
+        mudou = true;
+      }
+    }
+  } catch (e) { /* sem internet: fica para depois */ }
+  finally { sincronizando[turma] = false; }
+  const va = VISTA.atual;
+  if (mudou && va && ['turma', 'carometro', 'lote', 'aluno'].includes(va.tipo) && !(va.tipo === 'lote' && va.sujo)) {
+    if (va.tipo === 'aluno') { const al = alunoPorId(va.id), el = document.querySelector('.fichatopo .av'); if (al && el && rostoDe(al)) el.outerHTML = avatar(al, 'g'); }
+    else if (va.tipo === 'lote') document.querySelectorAll('.lote .aluno').forEach(el => { const al = alunoPorId(el.id.slice(3)); const av = el.querySelector('.av'); if (al && av && rostoDe(al)) av.outerHTML = avatar(al, 'p'); });
+    else desenhar();
+  }
+}
+
+/* ================================================================
+   Carômetro da turma
+   ================================================================ */
+function telaCarometro(v) {
+  $('#titulo').textContent = 'Carômetro ' + v.turma;
+  const alunos = alunosDa(v.turma);
+  const sem = alunos.filter(a => !rostoDe(a));
+  $('#app').innerHTML = `
+    <div class="cartao">
+      <p class="aviso" style="margin-top:0">${alunos.length - sem.length} de ${alunos.length} alunos com foto. Toque num aluno sem foto para fotografar, ou num aluno com foto para abrir a ficha.</p>
+      ${sem.length ? `<button class="btn largo" id="cSeq">&#128247; Fotografar em sequência (${sem.length} sem foto)</button>` : ''}
+    </div>
+    <div class="caro">${alunos.map(a => {
+      const d = rostoDe(a), pend = ROSTOS[a.id] && ROSTOS[a.id].foto === 'pendente';
+      return `<div class="cel ${d ? '' : 'sem'}" data-id="${esc(a.id)}">
+        ${d ? `<img class="ft" src="${d}" alt="">` : '<div class="ft">&#128247;</div>'}
+        ${a.num ? `<span class="nr">${esc(a.num)}</span>` : ''}${pend ? '<span class="pd">enviando</span>' : ''}
+        <div class="nm">${esc(a.nome)}</div></div>`;
+    }).join('') || '<p class="vazio">Nenhum aluno nesta turma.</p>'}</div>`;
+  $('#app').querySelectorAll('.cel').forEach(el => el.onclick = () => {
+    const a = alunoPorId(el.dataset.id);
+    if (rostoDe(a)) ir({ tipo: 'aluno', id: a.id, disc: v.disc });
+    else tirarRosto(a);
+  });
+  if (sem.length) $('#cSeq').onclick = () => sequenciaRostos(sem);
+  sincronizarRostos(v.turma);
+}
+
+/** Passa pelos alunos sem foto, um de cada vez. */
+function sequenciaRostos(lista) {
+  let i = 0;
+  const m = document.createElement('div');
+  m.className = 'seq';
+  document.body.appendChild(m);
+  const fechar = () => { m.remove(); desenhar(); };
+  const mostrar = foto => {
+    if (i >= lista.length) {
+      m.innerHTML = `<div class="quem">Pronto!</div><div class="qual">Todos da lista foram vistos.</div><button class="btn" id="sqFim">Fechar</button>`;
+      m.querySelector('#sqFim').onclick = fechar;
+      return;
+    }
+    const a = lista[i];
+    m.innerHTML = `
+      <div class="qual">${i + 1} de ${lista.length}</div>
+      ${foto ? `<img src="${foto}" alt=""><div class="qual">Foto guardada de ${esc(lista[i - 1].nome)}</div><div class="qual" style="margin-top:14px">Próximo</div>` : ''}
+      <div class="quem">${a.num ? esc(a.num) + '. ' : ''}${esc(a.nome)}</div>
+      <button class="btn" id="sqFoto">&#128247; Fotografar</button>
+      <button class="btn sec" id="sqPular">Pular este aluno</button>
+      <button class="btn sec" id="sqParar">Parar</button>`;
+    m.querySelector('#sqFoto').onclick = () => tirarRosto(a, d => { i++; mostrar(d); });
+    m.querySelector('#sqPular').onclick = () => { i++; mostrar(''); };
+    m.querySelector('#sqParar').onclick = fechar;
+  };
+  mostrar('');
+}
+
+/* ================================================================
+   Ranking (geral e por turma)
+   Os pontos vêm da aba Pontuação da planilha.
+   ================================================================ */
+const RANK = {};   // respostas guardadas por período e disciplina, para trocar de turma sem esperar
+
+function desdeDe(periodo) {
+  if (periodo === 'ano') return new Date().getFullYear() + '-01-01';
+  const dias = Number(periodo) || 0;
+  if (!dias) return '';
+  const d = new Date(); d.setDate(d.getDate() - dias + 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+const nomeCurto = n => { const p = String(n).trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; };
+const pct = x => Math.round(x * 100) + '%';
+const fmtPts = x => (Math.round(x * 10) / 10).toLocaleString('pt-BR');
+
+/** Junta os pontos do servidor com a lista de alunos e põe em ordem. */
+function montarRanking(res, turma, ordem) {
+  const porId = {};
+  res.alunos.forEach(x => { porId[x.id] = x; });
+  const lista = (DADOS ? DADOS.alunos : []).filter(a => !turma || a.turma === turma).map(a => {
+    const x = porId[a.id] || { n: 0, fez: 0, parcial: 0, naoFez: 0, faltou: 0, boa: 0, regular: 0, pouca: 0, pontos: 0, maximo: 0 };
+    const comReal = x.fez + x.parcial + x.naoFez + x.faltou;
+    return Object.assign({}, x, {
+      id: a.id, nome: a.nome, turma: a.turma, num: a.num,
+      apr: x.maximo > 0 ? Math.max(0, x.pontos) / x.maximo : 0,
+      freq: comReal ? (comReal - x.faltou) / comReal : null
+    });
+  });
+  const chave = ordem === 'freq'
+    ? a => [a.freq == null ? -1 : a.freq, a.apr, a.pontos]
+    : a => [a.apr, a.pontos, a.freq == null ? -1 : a.freq];
+  const cmp = (a, b) => { const ka = chave(a), kb = chave(b); for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return kb[i] - ka[i]; return 0; };
+  const dentro = lista.filter(a => a.n >= Math.max(1, res.pesos.minimo)).sort((a, b) => cmp(a, b) || a.nome.localeCompare(b.nome));
+  const fora = lista.filter(a => a.n < Math.max(1, res.pesos.minimo)).sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome));
+  // Empates dividem a mesma posição (1, 2, 2, 4...)
+  dentro.forEach((a, i) => { a.pos = i && cmp(a, dentro[i - 1]) === 0 ? dentro[i - 1].pos : i + 1; });
+  return { dentro: dentro, fora: fora };
+}
+
+async function telaRanking(v) {
+  $('#titulo').textContent = v.turma ? 'Ranking ' + v.turma : 'Ranking geral';
+  const turmas = DADOS ? Array.from(new Set(DADOS.turmas.map(t => t.turma))) : [];
+  const discs = DADOS ? Array.from(new Set(DADOS.turmas.filter(t => !v.turma || t.turma === v.turma).map(t => t.disciplina))) : [];
+  if (v.disc && !discs.includes(v.disc)) v.disc = '';
+  const chips = (campo, ops, sel) => `<div class="chips" data-campo="${campo}">` +
+    ops.map(o => `<span class="chip ${o[0] === sel ? 'on' : ''}" data-v="${o[0]}">${esc(o[1])}</span>`).join('') + '</div>';
+
+  $('#app').innerHTML = `
+    <div class="cartao filtros ${v.sala ? 'oculto' : ''}">
+      <div class="linha">
+        <div><label class="rot" for="rkTurma">Turma</label><select id="rkTurma"><option value="">Todas as turmas</option>
+          ${turmas.map(t => `<option ${t === v.turma ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+        <div><label class="rot" for="rkDisc">Disciplina</label><select id="rkDisc"><option value="">Todas</option>
+          ${discs.map(d => `<option ${d === v.disc ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></div>
+      </div>
+      <label class="rot">Período</label>${chips('periodo', PERIODOS, v.periodo)}
+      <label class="rot">Ordenar por</label>${chips('ordem', ORDENS, v.ordem)}
+      <div style="margin-top:14px"><button class="btn sec largo" id="rkSala">Modo sala (${TOP_SALA} primeiros, só o primeiro nome)</button></div>
+    </div>
+    ${v.sala ? `<div class="linha" style="margin-bottom:10px"><button class="btn sec" id="rkSair">Sair do modo sala</button></div>` : ''}
+    <div id="rkLista" class="${v.sala ? 'sala' : ''}"><p class="vazio"><span class="carregando"></span></p></div>`;
+
+  if (!v.sala) {
+    $('#rkTurma').onchange = e => { v.turma = e.target.value; desenhar(); };
+    $('#rkDisc').onchange = e => { v.disc = e.target.value; desenhar(); };
+    $('.filtros').querySelectorAll('.chips').forEach(g => g.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+      v[g.dataset.campo] = c.dataset.v; desenhar();
+    }));
+    $('#rkSala').onclick = () => { v.sala = true; desenhar(); window.scrollTo(0, 0); };
+  } else {
+    $('#rkSair').onclick = () => { v.sala = false; desenhar(); };
+  }
+
+  const desde = desdeDe(v.periodo);
+  const chaveCache = desde + '|' + v.disc;
+  let res = RANK[chaveCache];
+  if (!res) {
+    try {
+      res = await api('ranking', { desde: desde, disc: v.disc });
+      RANK[chaveCache] = res;
+      setTimeout(() => { delete RANK[chaveCache]; }, 120000);
+    } catch (e) {
+      if (VISTA.atual !== v) return;
+      $('#rkLista').innerHTML = `<p class="vazio">${esc(e.rede ? 'Sem internet para montar o ranking.' : e.message)}</p>`;
+      return;
+    }
+  }
+  if (VISTA.atual !== v) return;
+
+  const r = montarRanking(res, v.turma, v.ordem);
+  const medalha = p => p === 1 ? '&#129351;' : p === 2 ? '&#129352;' : p === 3 ? '&#129353;' : '';
+  const linha = (a, fora) => {
+    const valor = v.ordem === 'freq' ? (a.freq == null ? '-' : pct(a.freq)) : pct(a.apr);
+    const barra = v.ordem === 'freq' ? (a.freq || 0) : a.apr;
+    const nome = v.sala ? nomeCurto(a.nome) : a.nome;
+    const sub = v.sala ? (v.turma ? '' : esc(a.turma)) :
+      [v.turma ? '' : esc(a.turma), a.n + (a.n === 1 ? ' registro' : ' registros'),
+       a.freq == null ? '' : 'frequência ' + pct(a.freq), a.faltou ? a.faltou + (a.faltou === 1 ? ' falta' : ' faltas') : ''].filter(Boolean).join(' · ');
+    const m = fora ? '' : medalha(a.pos);
+    return `<div class="rk ${!fora && a.pos <= 3 ? 'top' + a.pos : ''} ${fora ? 'fora' : ''}" data-id="${esc(a.id)}">
+      <div class="pos ${m ? 'med' : ''}">${fora ? '-' : (m || a.pos + 'º')}</div>
+      <div class="meio"><div class="nome">${esc(nome)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}
+        <div class="trilho"><i style="width:${Math.round(barra * 100)}%"></i></div></div>
+      <div class="valor"><b>${valor}</b>${v.sala ? '' : `<span>${fmtPts(a.pontos)} pts</span>`}</div>
+    </div>`;
+  };
+
+  let h = '';
+  const mostrar = v.sala ? r.dentro.filter(a => a.pos <= TOP_SALA) : r.dentro;
+  if (v.sala) h += `<div class="secao">${esc(v.turma ? 'Turma ' + v.turma : 'Todas as turmas')}${v.disc ? ' · ' + esc(v.disc) : ''} · ${esc(PERIODOS.find(p => p[0] === v.periodo)[1].toLowerCase())}</div>`;
+  h += mostrar.length ? mostrar.map(a => linha(a, false)).join('')
+    : `<p class="vazio">Ninguém tem ${res.pesos.minimo || 1} registro(s) ou mais neste período.</p>`;
+  if (!v.sala && r.fora.length) {
+    h += `<div class="secao">Ainda com poucos registros (menos de ${res.pesos.minimo})</div>` + r.fora.map(a => linha(a, true)).join('');
+  }
+  if (!v.sala) {
+    const p = res.pesos, sinal = x => (x > 0 ? '+' : '') + fmtPts(x);
+    h += `<div class="cartao" style="margin-top:16px"><h2>Como a pontuação funciona</h2>
+      <p class="regra">Cada registro vale pontos pela realização. Fez ${sinal(p.realizacao['Fez'])}, Parcial ${sinal(p.realizacao['Parcial'])}, Não fez ${sinal(p.realizacao['Não fez'])}, Faltou ${sinal(p.realizacao['Faltou'])}.
+      Quando a participação é marcada, soma mais. Boa ${sinal(p.participacao['Boa'])}, Regular ${sinal(p.participacao['Regular'])}, Pouca ${sinal(p.participacao['Pouca'])}.</p>
+      <p class="regra">A porcentagem compara os pontos do aluno com o máximo que ele poderia ter tido nos mesmos registros. Assim turmas com mais aulas não ficam na frente só por isso. A frequência conta as aulas em que o aluno não faltou.</p>
+      <p class="regra">Para mudar os pesos, edite a aba Pontuação da planilha. A mudança vale na próxima vez que o ranking abrir.</p></div>`;
+  }
+  $('#rkLista').innerHTML = h;
+  $('#rkLista').querySelectorAll('.rk').forEach(el => el.onclick = () => { if (!v.sala) ir({ tipo: 'aluno', id: el.dataset.id }); });
+}
+
+/* ================================================================
    Pendentes (fila de envio)
    ================================================================ */
 async function telaPendentes() {
@@ -753,7 +1139,13 @@ async function telaPendentes() {
   $('#app').innerHTML = `
     <div class="cartao"><p class="aviso" style="margin-top:0">Estes registros estão guardados no aparelho e ainda não chegaram à planilha.</p>
       <button class="btn largo" id="pEnviar">Enviar agora</button></div>
-    ${FILA.map(r => `<div class="reg">
+    ${FILA.map(r => r.tipo === 'rosto' ? `<div class="reg">
+      <div class="cab"><span>${esc(r.turma)} · foto do aluno</span>
+        <span class="selo ${r.erro ? 'erro' : 'pend'}">${r.erro ? 'erro' : 'na fila'}</span></div>
+      <div class="fichatopo" style="margin-top:6px"><img class="av" src="data:image/jpeg;base64,${r.base64}" alt=""><div class="ativ">${esc(r.alunoNome)}</div></div>
+      ${r.erro ? `<div class="obs" style="color:var(--naofez)">${esc(r.erro)}</div>` : ''}
+      <div class="acoesreg"><button class="link verm" data-desc="${esc(r.uid)}">Descartar</button></div>
+    </div>` : `<div class="reg">
       <div class="cab"><span>${esc(dataBR(r.dataAula))} · ${esc(r.turma)} · ${esc(r.disciplina)}</span>
         <span class="selo ${r.erro ? 'erro' : 'pend'}">${r.erro ? 'erro' : 'na fila'}</span></div>
       <div class="ativ">${esc(r.alunoNome)}</div>
@@ -769,6 +1161,8 @@ async function telaPendentes() {
   };
   $('#app').querySelectorAll('[data-desc]').forEach(b => b.onclick = async () => {
     if (!confirm('Descartar este registro? Ele não será enviado.')) return;
+    const it = FILA.find(x => x.uid === b.dataset.desc);
+    if (it && it.tipo === 'rosto' && ROSTOS[it.alunoId] && ROSTOS[it.alunoId].uid === it.uid) { delete ROSTOS[it.alunoId]; await DB.rostoDel(it.alunoId); }
     await DB.del(b.dataset.desc); telaPendentes();
   });
 }
@@ -778,6 +1172,7 @@ async function telaPendentes() {
    ================================================================ */
 (async function iniciar() {
   try { await atualizarFila(); } catch (e) { /* navegador sem IndexedDB */ }
+  await carregarRostosLocais();
   history.replaceState({ n: 1 }, '');
   if (!localStorage.getItem(LS.url) || !localStorage.getItem(LS.chave)) {
     VISTA.pilha = [{ tipo: 'config' }];
