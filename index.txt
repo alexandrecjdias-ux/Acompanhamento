@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d5c4d">
+<meta name="robots" content="noindex, nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Acompanhamento dos alunos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d5c4d'/%3E%3Cpath d='M18 16h22l8 8v24H18z' fill='%23fff'/%3E%3Cpath d='M24 30h16M24 37h16M24 44h10' stroke='%231d5c4d' stroke-width='3'/%3E%3C/svg%3E">
+<!--
+  Esta página não guarda nenhum nome de aluno nem foto.
+  O endereço do app da web e a chave ficam só no aparelho (localStorage).
+  Os dados ficam na planilha e no Drive do professor.
+-->
+<style>
+:root{
+  --verde:#1d5c4d; --verde2:#2b7a66; --claro:#eef6f3; --fundo:#f6f7f5; --texto:#1f2a27; --suave:#66736f;
+  --borda:#dde3e0; --fez:#2e8b57; --parcial:#d48a00; --naofez:#c0392b; --faltou:#7a7f86; --aviso:#b35c00;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fundo);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:16px;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+.topo{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:6px;background:var(--verde);color:#fff;padding:10px 10px;padding-top:calc(10px + env(safe-area-inset-top))}
+.topo h1{flex:1;font-size:17px;font-weight:600;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topo button{background:transparent;border:0;color:#fff;font-size:22px;min-width:40px;height:40px;border-radius:10px}
+.topo button:active{background:rgba(255,255,255,.15)}
+.topo .fila{font-size:14px;background:#f0b429;color:#3b2a00;padding:0 10px;font-weight:600}
+.oculto{display:none!important}
+main{max-width:720px;margin:0 auto;padding:14px 12px 90px}
+.cartao{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:14px;margin-bottom:12px}
+.cartao h2{font-size:16px;margin:0 0 10px}
+.secao{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave);margin:18px 4px 8px;font-weight:600}
+.lista{list-style:none;margin:0;padding:0}
+.item{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--borda);border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer}
+.item:active{background:var(--claro)}
+.item .num{min-width:30px;height:30px;border-radius:50%;background:var(--claro);color:var(--verde);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.item .meio{flex:1;min-width:0}
+.item .nome{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .sub{font-size:13px;color:var(--suave);margin-top:2px}
+.seta{color:var(--suave);font-size:20px}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.turma{background:#fff;border:1px solid var(--borda);border-left:5px solid var(--verde2);border-radius:12px;padding:12px;cursor:pointer}
+.turma b{display:block;font-size:20px}
+.turma span{font-size:13px;color:var(--suave)}
+label.rot{display:block;font-size:13px;font-weight:600;color:var(--suave);margin:12px 0 6px}
+input[type=text],input[type=url],input[type=password],input[type=date],input[type=search],select,textarea{width:100%;border:1px solid var(--borda);border-radius:10px;padding:11px 12px;background:#fff;font-size:16px}
+textarea{min-height:70px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--verde2);border-color:transparent}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--borda);background:#fff;border-radius:999px;padding:8px 13px;font-size:14px;cursor:pointer;user-select:none}
+.chip.on{background:var(--verde);border-color:var(--verde);color:#fff}
+.chip.Fez.on{background:var(--fez);border-color:var(--fez)}
+.chip.Parcial.on{background:var(--parcial);border-color:var(--parcial)}
+.chip.Nao.on{background:var(--naofez);border-color:var(--naofez)}
+.chip.Faltou.on{background:var(--faltou);border-color:var(--faltou)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:13px 16px;background:var(--verde);color:#fff;font-weight:600;font-size:16px;cursor:pointer}
+.btn:active{filter:brightness(.92)}
+.btn.sec{background:#fff;color:var(--verde);border:1px solid var(--verde2)}
+.btn.perigo{background:#fff;color:var(--naofez);border:1px solid #e5b4ae}
+.btn.largo{width:100%}
+.btn[disabled]{opacity:.55}
+.linha{display:flex;gap:8px;flex-wrap:wrap}
+.linha>*{flex:1}
+.fotos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.mini{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;border:1px solid var(--borda);background:#eee}
+.mini img{width:100%;height:100%;object-fit:cover}
+.mini button{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:14px;line-height:24px;padding:0}
+.ficha h2{font-size:19px;margin:0}
+.ficha .sub{color:var(--suave);font-size:14px;margin-top:4px}
+.contagem{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.cont{font-size:13px;border-radius:8px;padding:4px 8px;background:var(--claro)}
+.cont b{font-size:15px}
+.obsfixa{margin-top:10px;font-size:14px;background:#fff8e6;border:1px solid #f2dfa8;border-radius:10px;padding:8px 10px}
+.reg{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:12px;margin-bottom:8px}
+.reg .cab{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--suave)}
+.reg .ativ{font-weight:600;margin:6px 0 4px}
+.reg .obs{font-size:14px;margin-top:6px;white-space:pre-wrap}
+.selo{display:inline-block;font-size:12px;font-weight:700;color:#fff;border-radius:6px;padding:2px 7px}
+.selo.Fez{background:var(--fez)} .selo.Parcial{background:var(--parcial)} .selo.Nao{background:var(--naofez)} .selo.Faltou{background:var(--faltou)}
+.selo.pend{background:#f0b429;color:#3b2a00}
+.selo.erro{background:var(--naofez)}
+.acoesreg{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.link{background:none;border:0;color:var(--verde2);font-weight:600;padding:4px 0;cursor:pointer;font-size:14px;text-decoration:underline}
+.link.verm{color:var(--naofez)}
+.aviso{font-size:14px;color:var(--suave);line-height:1.45}
+.vazio{text-align:center;color:var(--suave);padding:24px 8px}
+.lote .aluno{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.lote .aluno .topoal{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.lote .aluno .topoal .nome{flex:1;font-weight:600;font-size:15px}
+.lote .cam{border:1px solid var(--borda);background:#fff;border-radius:10px;padding:6px 10px;font-size:14px;cursor:pointer;white-space:nowrap}
+.barra{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--borda);padding:10px 12px;padding-bottom:calc(10px + env(safe-area-inset-bottom));z-index:9}
+.barra .inner{max-width:720px;margin:0 auto}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:90%;z-index:50;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.vis{opacity:.95}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:40;display:flex;flex-direction:column}
+.modal .barrafoto{display:flex;justify-content:space-between;align-items:center;padding:10px;padding-top:calc(10px + env(safe-area-inset-top));color:#fff}
+.modal .barrafoto button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:16px}
+.modal .area{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:8px}
+.modal img{max-width:100%;height:auto}
+.carregando{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .8s linear infinite;vertical-align:-3px}
+@keyframes gira{to{transform:rotate(360deg)}}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<header class="topo">
+  <button id="btVoltar" class="oculto" aria-label="Voltar">&#8249;</button>
+  <h1 id="titulo">Acompanhamento</h1>
+  <button id="btFila" class="fila oculto" aria-label="Registros pendentes"></button>
+  <button id="btConfig" aria-label="Configurações">&#9881;</button>
+</header>
+<main id="app"></main>
+<div id="toast"></div>
+<input type="file" id="arqCamera" accept="image/*" capture="environment">
+<input type="file" id="arqGaleria" accept="image/*" multiple>
+
+<script>
+"use strict";
+/* ================================================================
+   Configurações e opções dos campos
+   ================================================================ */
+const TIPOS = ['Caderno', 'Atividade impressa', 'Tarefa de casa', 'Avaliação', 'Trabalho', 'Outro'];
+const REALIZACAO = ['Fez', 'Parcial', 'Não fez', 'Faltou'];
+const PARTICIPACAO = ['Boa', 'Regular', 'Pouca'];
+const MAX_FOTOS = 6;          // fotos por registro
+const LADO_MAX = 1600;        // pixels do maior lado da foto reduzida
+const QUALIDADE = 0.72;       // qualidade JPEG
+
+const LS = { url: 'acomp_url', chave: 'acomp_chave', dados: 'acomp_dados', dia: 'acomp_dia_' };
+
+/* ================================================================
+   Pequenas ajudas
+   ================================================================ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const dataBR = s => { const p = String(s || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : s; };
+const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const classeReal = r => r === 'Não fez' ? 'Nao' : r;
+
+function toast(msg, ms) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('vis');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('vis'), ms || 2600);
+}
+
+/* ================================================================
+   Comunicação com o Apps Script
+   ================================================================ */
+async function api(acao, extra) {
+  const url = localStorage.getItem(LS.url), chave = localStorage.getItem(LS.chave);
+  if (!url || !chave) { const e = new Error('Configure o endereço e a chave.'); e.servidor = true; throw e; }
+  let r;
+  try {
+    r = await fetch(url, { method: 'POST', body: JSON.stringify(Object.assign({ acao: acao, chave: chave }, extra || {})) });
+  } catch (err) {
+    const e = new Error('Sem conexão com a internet.'); e.rede = true; throw e;
+  }
+  let j;
+  try { j = await r.json(); }
+  catch (err) {
+    const e = new Error('Resposta inesperada do Google. Confira se o app da web foi publicado com acesso para qualquer pessoa.');
+    e.servidor = true; throw e;
+  }
+  if (!j.ok) { const e = new Error(j.erro || 'Erro no servidor.'); e.codigo = j.codigo; e.servidor = true; throw e; }
+  return j;
+}
+
+/* ================================================================
+   Fila de envio (IndexedDB). Tudo passa por aqui, então nada se perde
+   quando a internet da escola cai.
+   ================================================================ */
+const DB = {
+  db: null,
+  abrir() {
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise((res, rej) => {
+      const q = indexedDB.open('acompanhamento', 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('fila', { keyPath: 'uid' });
+      q.onsuccess = () => { this.db = q.result; res(q.result); };
+      q.onerror = () => rej(q.error);
+    });
+  },
+  async op(modo, fn) {
+    const db = await this.abrir();
+    return new Promise((res, rej) => {
+      const tx = db.transaction('fila', modo);
+      const q = fn(tx.objectStore('fila'));
+      tx.oncomplete = () => res(q ? q.result : undefined);
+      tx.onerror = () => rej(tx.error);
+    });
+  },
+  put(item) { return this.op('readwrite', s => s.put(item)); },
+  del(uid) { return this.op('readwrite', s => s.delete(uid)); },
+  todos() { return this.op('readonly', s => s.getAll()); }
+};
+
+let FILA = [];
+let enviando = false;
+
+async function atualizarFila() {
+  FILA = (await DB.todos()).sort((a, b) => a.criado - b.criado);
+  const b = $('#btFila');
+  if (FILA.length) {
+    b.textContent = (enviando ? '\u21bb ' : '\u2191 ') + FILA.length;
+    b.classList.remove('oculto');
+  } else b.classList.add('oculto');
+}
+
+async function enviarFila() {
+  if (enviando) return;
+  enviando = true;
+  await atualizarFila();
+  let enviados = 0, problema = '';
+  try {
+    for (const it of FILA.slice()) {
+      try {
+        await api('salvar', { registro: it });
+        await DB.del(it.uid);
+        enviados++;
+      } catch (e) {
+        if (e.rede) { problema = 'Sem internet. Os registros ficam guardados e serão enviados depois.'; break; }
+        if (e.codigo === 'chave') { problema = 'Chave de acesso incorreta. Confira nas configurações.'; break; }
+        it.erro = e.message; await DB.put(it);
+        problema = 'Um registro não foi aceito. Veja em Pendentes.';
+      }
+      await atualizarFila();
+    }
+  } finally {
+    enviando = false;
+    await atualizarFila();
+  }
+  if (enviados) toast(enviados === 1 ? '1 registro enviado.' : enviados + ' registros enviados.');
+  if (problema) setTimeout(() => toast(problema, 4000), enviados ? 2700 : 0);
+  const va = VISTA.atual;
+  if (enviados && va && va.tipo === 'pendentes') desenhar();
+  if (enviados && va && va.tipo === 'aluno' && alunoPorId(va.id)) carregarHistorico(alunoPorId(va.id), va);
+  if (enviados) carregarDados(true);
+}
+
+window.addEventListener('online', () => enviarFila());
+
+/* ================================================================
+   Dados das turmas e alunos (cópia guardada no aparelho)
+   ================================================================ */
+let DADOS = null;
+try { DADOS = JSON.parse(localStorage.getItem(LS.dados) || 'null'); } catch (e) { DADOS = null; }
+
+async function carregarDados(silencioso) {
+  try {
+    const j = await api('dados');
+    DADOS = { turmas: j.turmas, alunos: j.alunos, em: Date.now() };
+    localStorage.setItem(LS.dados, JSON.stringify(DADOS));
+    if (VISTA.atual && ['inicio', 'turma'].includes(VISTA.atual.tipo)) desenhar();
+    return true;
+  } catch (e) {
+    if (!silencioso) toast(e.message, 4000);
+    if (e.codigo === 'chave') ir({ tipo: 'config' }, true);
+    return false;
+  }
+}
+
+const alunosDa = turma => (DADOS ? DADOS.alunos.filter(a => a.turma === turma) : [])
+  .sort((a, b) => (Number(a.num) || 999) - (Number(b.num) || 999) || a.nome.localeCompare(b.nome));
+const alunoPorId = id => DADOS && DADOS.alunos.find(a => a.id === id);
+const disciplinasDa = turma => DADOS ? DADOS.turmas.filter(t => t.turma === turma).map(t => t.disciplina) : [];
+
+/* Atividade do dia por turma e disciplina, para não digitar de novo a cada aluno */
+function diaGet(turma, disc) {
+  try {
+    const d = JSON.parse(localStorage.getItem(LS.dia + turma + '|' + disc) || 'null');
+    return d && d.data === hoje() ? d : null;
+  } catch (e) { return null; }
+}
+function diaSet(turma, disc, v) {
+  localStorage.setItem(LS.dia + turma + '|' + disc, JSON.stringify(Object.assign({ data: hoje() }, v)));
+}
+
+/* ================================================================
+   Fotos. Reduz no aparelho antes de enviar.
+   ================================================================ */
+function reduzirFoto(arquivo) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(arquivo);
+    const img = new Image();
+    img.onload = () => {
+      let w = img.naturalWidth, h = img.naturalHeight;
+      const k = Math.min(1, LADO_MAX / Math.max(w, h));
+      w = Math.round(w * k); h = Math.round(h * k);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', QUALIDADE));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Não consegui abrir essa imagem.')); };
+    img.src = url;
+  });
+}
+
+let destinoFotos = null; // função que recebe a lista de dataURLs
+function pedirFotos(origem, destino) {
+  destinoFotos = destino;
+  const inp = origem === 'camera' ? $('#arqCamera') : $('#arqGaleria');
+  inp.value = '';
+  inp.click();
+}
+async function aoEscolherFotos(ev) {
+  const arqs = Array.from(ev.target.files || []);
+  if (!arqs.length || !destinoFotos) return;
+  toast('Preparando foto...');
+  const urls = [];
+  for (const a of arqs) {
+    try { urls.push(await reduzirFoto(a)); } catch (e) { toast(e.message); }
+  }
+  destinoFotos(urls);
+}
+$('#arqCamera').addEventListener('change', aoEscolherFotos);
+$('#arqGaleria').addEventListener('change', aoEscolherFotos);
+
+function verFotoModal(src, titulo) {
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = '<div class="barrafoto"><span>' + esc(titulo || '') + '</span><button>Fechar</button></div>' +
+    '<div class="area">' + (src ? '<img alt="">' : '<span class="carregando" style="color:#fff"></span>') + '</div>';
+  if (src) m.querySelector('img').src = src;
+  m.querySelector('button').onclick = () => m.remove();
+  document.body.appendChild(m);
+  return m;
+}
+
+/* ================================================================
+   Navegação
+   ================================================================ */
+const VISTA = { pilha: [], atual: null };
+
+function ir(v, substituir) {
+  if (substituir && VISTA.pilha.length) VISTA.pilha[VISTA.pilha.length - 1] = v;
+  else { VISTA.pilha.push(v); history.pushState({ n: VISTA.pilha.length }, ''); }
+  VISTA.atual = v;
+  desenhar();
+  window.scrollTo(0, 0);
+}
+function voltar() { history.back(); }
+window.addEventListener('popstate', () => {
+  if (VISTA.pilha.length > 1) {
+    const saindo = VISTA.atual;
+    if (saindo && saindo.sujo && !confirm('Sair sem salvar o que foi marcado?')) {
+      history.pushState({ n: VISTA.pilha.length }, '');
+      return;
+    }
+    VISTA.pilha.pop();
+    VISTA.atual = VISTA.pilha[VISTA.pilha.length - 1];
+    desenhar();
+  }
+});
+$('#btVoltar').onclick = voltar;
+$('#btConfig').onclick = () => { if (!VISTA.atual || VISTA.atual.tipo !== 'config') ir({ tipo: 'config' }); };
+$('#btFila').onclick = () => { if (!VISTA.atual || VISTA.atual.tipo !== 'pendentes') ir({ tipo: 'pendentes' }); };
+
+function desenhar() {
+  const v = VISTA.atual;
+  $('#btVoltar').classList.toggle('oculto', VISTA.pilha.length <= 1);
+  const telas = { config: telaConfig, inicio: telaInicio, turma: telaTurma, aluno: telaAluno, lote: telaLote, pendentes: telaPendentes };
+  (telas[v.tipo] || telaInicio)(v);
+}
+
+/* ================================================================
+   Tela de configuração
+   ================================================================ */
+function telaConfig() {
+  $('#titulo').textContent = 'Configurações';
+  const url = localStorage.getItem(LS.url) || '';
+  $('#app').innerHTML = `
+    <div class="cartao">
+      <h2>Ligar à sua planilha</h2>
+      <p class="aviso">Cole o endereço do app da web (termina em /exec) e a chave que você definiu no menu Acompanhamento da planilha. Isso fica guardado só neste aparelho.</p>
+      <label class="rot" for="cfUrl">Endereço do app da web</label>
+      <input type="url" id="cfUrl" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(url)}" autocomplete="off">
+      <label class="rot" for="cfChave">Chave de acesso</label>
+      <input type="password" id="cfChave" placeholder="${localStorage.getItem(LS.chave) ? 'Chave já salva (deixe em branco para manter)' : 'Sua chave'}" autocomplete="off">
+      <div style="margin-top:14px"><button class="btn largo" id="cfTestar">Testar e salvar</button></div>
+    </div>
+    <div class="cartao">
+      <h2>Neste aparelho</h2>
+      <p class="aviso">A lista de alunos fica guardada no aparelho para a página funcionar mesmo com a internet fraca. Registros feitos sem internet esperam na fila e são enviados depois.</p>
+      <div class="linha" style="margin-top:10px">
+        <button class="btn sec" id="cfAtualizar">Atualizar lista de alunos</button>
+        <button class="btn perigo" id="cfSair">Desligar este aparelho</button>
+      </div>
+    </div>`;
+  $('#cfTestar').onclick = async () => {
+    const u = $('#cfUrl').value.trim(), k = $('#cfChave').value.trim();
+    if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)) { toast('O endereço precisa começar com https://script.google.com'); return; }
+    const urlAnt = localStorage.getItem(LS.url), chaveAnt = localStorage.getItem(LS.chave);
+    localStorage.setItem(LS.url, u);
+    if (k) localStorage.setItem(LS.chave, k);
+    const b = $('#cfTestar'); b.disabled = true; b.innerHTML = '<span class="carregando"></span> Testando';
+    try {
+      const j = await api('ping');
+      toast('Ligado à planilha ' + j.planilha + '.');
+      await carregarDados();
+      VISTA.pilha = [{ tipo: 'inicio' }]; VISTA.atual = VISTA.pilha[0];
+      history.replaceState({ n: 1 }, '');
+      desenhar();
+      enviarFila();
+    } catch (e) {
+      if (urlAnt) localStorage.setItem(LS.url, urlAnt); else localStorage.removeItem(LS.url);
+      if (chaveAnt) localStorage.setItem(LS.chave, chaveAnt); else localStorage.removeItem(LS.chave);
+      toast(e.message, 5000);
+      b.disabled = false; b.textContent = 'Testar e salvar';
+    }
+  };
+  $('#cfAtualizar').onclick = async () => { if (await carregarDados()) toast('Lista atualizada.'); };
+  $('#cfSair').onclick = async () => {
+    await atualizarFila();
+    const aviso = FILA.length ? 'Há ' + FILA.length + ' registro(s) ainda não enviados, que serão perdidos. ' : '';
+    if (!confirm(aviso + 'Apagar endereço, chave e lista de alunos deste aparelho?')) return;
+    for (const it of FILA) await DB.del(it.uid);
+    Object.keys(localStorage).filter(k => k.indexOf('acomp_') === 0).forEach(k => localStorage.removeItem(k));
+    DADOS = null; await atualizarFila();
+    toast('Aparelho desligado.');
+    telaConfig();
+  };
+}
+
+/* ================================================================
+   Tela inicial (turmas)
+   ================================================================ */
+function telaInicio() {
+  $('#titulo').textContent = 'Minhas turmas';
+  if (!DADOS || !DADOS.turmas.length) {
+    $('#app').innerHTML = `<div class="vazio">Nenhuma turma encontrada.<br>Confira a aba Turmas da planilha.<br><br>
+      <button class="btn" id="btRec">Carregar turmas</button></div>`;
+    $('#btRec').onclick = () => carregarDados();
+    return;
+  }
+  const porDisc = {};
+  DADOS.turmas.forEach(t => { (porDisc[t.disciplina] = porDisc[t.disciplina] || []).push(t); });
+  let h = '';
+  Object.keys(porDisc).forEach(d => {
+    h += `<div class="secao">${esc(d)}</div><div class="grade">`;
+    porDisc[d].forEach(t => {
+      const n = alunosDa(t.turma).length;
+      h += `<div class="turma" data-t="${esc(t.turma)}" data-d="${esc(t.disciplina)}"><b>${esc(t.turma)}</b><span>${n} alunos</span></div>`;
+    });
+    h += '</div>';
+  });
+  const quando = DADOS.em ? new Date(DADOS.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  h += `<p class="aviso" style="text-align:center;margin-top:22px">Lista atualizada em ${esc(quando)}. <button class="link" id="btAtual">Atualizar agora</button></p>`;
+  $('#app').innerHTML = h;
+  $('#app').querySelectorAll('.turma').forEach(el => el.onclick = () => ir({ tipo: 'turma', turma: el.dataset.t, disc: el.dataset.d }));
+  $('#btAtual').onclick = async () => { if (await carregarDados()) toast('Lista atualizada.'); };
+}
+
+/* ================================================================
+   Tela da turma
+   ================================================================ */
+function telaTurma(v) {
+  $('#titulo').textContent = v.disc + ' ' + v.turma;
+  const alunos = alunosDa(v.turma);
+  const pend = {};
+  FILA.forEach(f => { pend[f.alunoId] = (pend[f.alunoId] || 0) + 1; });
+  const dia = diaGet(v.turma, v.disc);
+  let h = `<div class="cartao">
+      <button class="btn largo" id="btLote">Registrar atividade da turma</button>
+      <p class="aviso" style="margin:10px 2px 0">Marque de uma vez quem fez, quem fez em parte e quem faltou, e fotografe os cadernos. Para um aluno só, toque no nome.</p>
+      ${dia && dia.atividade ? `<p class="aviso" style="margin:8px 2px 0">Atividade de hoje: <b>${esc(dia.atividade)}</b></p>` : ''}
+    </div>
+    <input type="search" id="busca" placeholder="Buscar aluno" style="margin-bottom:10px" value="${esc(v.busca || '')}">
+    <ul class="lista" id="listaAlunos"></ul>`;
+  $('#app').innerHTML = h;
+  const pinta = () => {
+    const q = ($('#busca').value || '').trim().toLowerCase();
+    v.busca = q;
+    const ul = $('#listaAlunos');
+    const vis = alunos.filter(a => !q || a.nome.toLowerCase().includes(q) || String(a.num) === q);
+    ul.innerHTML = vis.length ? vis.map(a => `
+      <li class="item" data-id="${esc(a.id)}">
+        <div class="num">${esc(a.num || '?')}</div>
+        <div class="meio"><div class="nome">${esc(a.nome)}</div>
+          <div class="sub">${a.total} registro${a.total === 1 ? '' : 's'}${a.naoFez ? ' · ' + a.naoFez + ' não fez' : ''}${pend[a.id] ? ' · <span class="selo pend">' + pend[a.id] + ' na fila</span>' : ''}</div></div>
+        <div class="seta">&#8250;</div>
+      </li>`).join('') : '<li class="vazio">Nenhum aluno encontrado.</li>';
+    ul.querySelectorAll('.item').forEach(el => el.onclick = () => ir({ tipo: 'aluno', id: el.dataset.id, disc: v.disc }));
+  };
+  $('#busca').oninput = pinta;
+  pinta();
+  $('#btLote').onclick = () => ir({ tipo: 'lote', turma: v.turma, disc: v.disc });
+}
+
+/* ================================================================
+   Tela do aluno: novo registro e histórico
+   ================================================================ */
+function chipsHTML(nome, opcoes, sel, classes) {
+  return `<div class="chips" data-campo="${nome}">` + opcoes.map(o =>
+    `<span class="chip ${classes ? classeReal(o) : ''} ${o === sel ? 'on' : ''}" data-v="${esc(o)}">${esc(o)}</span>`).join('') + '</div>';
+}
+function ligarChips(raiz, aoMudar, permiteVazio) {
+  raiz.querySelectorAll('.chips').forEach(g => {
+    g.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+      const ja = c.classList.contains('on');
+      g.querySelectorAll('.chip').forEach(x => x.classList.remove('on'));
+      if (!(ja && permiteVazio)) c.classList.add('on');
+      aoMudar && aoMudar(g.dataset.campo, ja && permiteVazio ? '' : c.dataset.v);
+    });
+  });
+}
+
+function telaAluno(v) {
+  const a = alunoPorId(v.id);
+  if (!a) { $('#app').innerHTML = '<div class="vazio">Aluno não encontrado. Atualize a lista.</div>'; return; }
+  $('#titulo').textContent = a.nome;
+  const discs = disciplinasDa(a.turma);
+  if (!v.form) {
+    const disc = v.disc && discs.includes(v.disc) ? v.disc : (discs[0] || '');
+    const dia = diaGet(a.turma, disc) || {};
+    v.form = { data: hoje(), disc: disc, tipo: dia.tipo || 'Caderno', atividade: dia.atividade || '', realizacao: '', participacao: '', obs: '', fotos: [] };
+  }
+  const f = v.form;
+  $('#app').innerHTML = `
+    <div class="cartao ficha">
+      <h2>${esc(a.nome)}</h2>
+      <div class="sub">${esc(a.turma)}${a.num ? ' · nº ' + esc(a.num) : ''}</div>
+      <div class="contagem">
+        <span class="cont"><b>${a.total}</b> registros</span>
+        <span class="cont"><b>${a.fez}</b> fez</span>
+        <span class="cont"><b>${a.parcial}</b> parcial</span>
+        <span class="cont"><b>${a.naoFez}</b> não fez</span>
+        <span class="cont"><b>${a.faltou}</b> faltou</span>
+      </div>
+      ${a.obs ? `<div class="obsfixa">${esc(a.obs)}</div>` : ''}
+    </div>
+
+    <div class="cartao" id="form">
+      <h2>Novo registro</h2>
+      <div class="linha">
+        <div><label class="rot" for="fData">Data da aula</label><input type="date" id="fData" value="${esc(f.data)}"></div>
+        <div><label class="rot" for="fDisc">Disciplina</label><select id="fDisc">${discs.map(d => `<option ${d === f.disc ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></div>
+      </div>
+      <label class="rot">Tipo</label>${chipsHTML('tipo', TIPOS, f.tipo)}
+      <label class="rot" for="fAtiv">Atividade</label>
+      <input type="text" id="fAtiv" placeholder="Ex.: Mapa das regiões do Brasil, p. 42" value="${esc(f.atividade)}" maxlength="300">
+      <label class="rot">Realização</label>${chipsHTML('realizacao', REALIZACAO, f.realizacao, true)}
+      <label class="rot">Participação</label>${chipsHTML('participacao', PARTICIPACAO, f.participacao)}
+      <label class="rot" for="fObs">Observação</label>
+      <textarea id="fObs" placeholder="O que chamou atenção, dificuldades, avanços" maxlength="2000">${esc(f.obs)}</textarea>
+      <label class="rot">Fotos do caderno</label>
+      <div class="linha">
+        <button class="btn sec" id="fCam">&#128247; Fotografar</button>
+        <button class="btn sec" id="fGal">Da galeria</button>
+      </div>
+      <div class="fotos" id="fFotos"></div>
+      <div style="margin-top:16px"><button class="btn largo" id="fSalvar">Salvar registro</button></div>
+    </div>
+
+    <div class="secao">Histórico</div>
+    <div id="hist"><p class="vazio"><span class="carregando"></span></p></div>`;
+
+  const form = $('#form');
+  ligarChips(form, (campo, val) => { f[campo] = val; }, true);
+  $('#fData').onchange = e => { f.data = e.target.value; };
+  $('#fDisc').onchange = e => { f.disc = e.target.value; };
+  $('#fAtiv').oninput = e => { f.atividade = e.target.value; };
+  $('#fObs').oninput = e => { f.obs = e.target.value; };
+  const pintaFotos = () => {
+    $('#fFotos').innerHTML = f.fotos.map((u, i) => `<div class="mini"><img src="${u}" alt=""><button data-i="${i}" aria-label="Remover">&times;</button></div>`).join('');
+    $('#fFotos').querySelectorAll('button').forEach(b => b.onclick = () => { f.fotos.splice(Number(b.dataset.i), 1); pintaFotos(); });
+    $('#fFotos').querySelectorAll('img').forEach((im, i) => im.onclick = () => verFotoModal(f.fotos[i], 'Foto ' + (i + 1)));
+  };
+  pintaFotos();
+  const addFotos = urls => {
+    const cabe = MAX_FOTOS - f.fotos.length;
+    if (urls.length > cabe) toast('Máximo de ' + MAX_FOTOS + ' fotos por registro.');
+    f.fotos.push(...urls.slice(0, Math.max(0, cabe)));
+    pintaFotos();
+  };
+  $('#fCam').onclick = () => pedirFotos('camera', addFotos);
+  $('#fGal').onclick = () => pedirFotos('galeria', addFotos);
+
+  $('#fSalvar').onclick = async () => {
+    if (!f.data) { toast('Escolha a data da aula.'); return; }
+    if (!f.atividade.trim() && !f.obs.trim() && !f.fotos.length && !f.realizacao) {
+      toast('Escreva a atividade, uma observação ou anexe uma foto.'); return;
+    }
+    const item = {
+      uid: novoId(), criado: Date.now(), alunoId: a.id, alunoNome: a.nome, turma: a.turma,
+      dataAula: f.data, disciplina: f.disc, tipo: f.tipo, atividade: f.atividade.trim(),
+      realizacao: f.realizacao, participacao: f.participacao, obs: f.obs.trim(),
+      fotos: f.fotos.map(u => ({ mime: 'image/jpeg', base64: u.split(',')[1] }))
+    };
+    await DB.put(item);
+    if (f.data === hoje() && f.atividade.trim()) diaSet(a.turma, f.disc, { tipo: f.tipo, atividade: f.atividade.trim() });
+    v.form = null;
+    await atualizarFila();
+    toast('Registro guardado. Enviando...');
+    telaAluno(v);
+    enviarFila();
+  };
+
+  carregarHistorico(a, v);
+}
+
+async function carregarHistorico(a, v) {
+  const caixa = $('#hist');
+  const pend = FILA.filter(x => x.alunoId === a.id);
+  const htmlReg = (r, pendente) => `
+    <div class="reg">
+      <div class="cab"><span>${esc(dataBR(r.dataAula))} · ${esc(r.disciplina)} · ${esc(r.tipo)}</span>
+        <span>${pendente ? `<span class="selo ${r.erro ? 'erro' : 'pend'}">${r.erro ? 'erro' : 'na fila'}</span>` : ''}
+        ${r.realizacao ? `<span class="selo ${classeReal(r.realizacao)}">${esc(r.realizacao)}</span>` : ''}</span></div>
+      ${r.atividade ? `<div class="ativ">${esc(r.atividade)}</div>` : ''}
+      ${r.participacao ? `<div class="aviso">Participação ${esc(r.participacao.toLowerCase())}</div>` : ''}
+      ${r.obs ? `<div class="obs">${esc(r.obs)}</div>` : ''}
+      ${r.erro ? `<div class="obs" style="color:var(--naofez)">${esc(r.erro)}</div>` : ''}
+      <div class="acoesreg">
+        ${pendente ? (r.fotos || []).map((x, i) => `<button class="link" data-pf="${esc(r.uid)}" data-i="${i}">Foto ${i + 1}</button>`).join('')
+                   : (r.fotos || []).map((id, i) => `<button class="link" data-foto="${esc(id)}" data-i="${i}">Ver foto ${i + 1}</button>`).join('')}
+        ${pendente ? '' : `<button class="link verm" data-exc="${esc(r.uid)}">Excluir</button>`}
+      </div>
+    </div>`;
+  let h = pend.map(r => htmlReg(r, true)).join('');
+  caixa.innerHTML = h + '<p class="vazio"><span class="carregando"></span></p>';
+  const ligar = () => {
+    caixa.querySelectorAll('[data-pf]').forEach(b => b.onclick = () => {
+      const it = FILA.find(x => x.uid === b.dataset.pf);
+      if (it) verFotoModal('data:image/jpeg;base64,' + it.fotos[Number(b.dataset.i)].base64, 'Foto ' + (Number(b.dataset.i) + 1));
+    });
+    caixa.querySelectorAll('[data-foto]').forEach(b => b.onclick = async () => {
+      const m = verFotoModal('', 'Foto ' + (Number(b.dataset.i) + 1));
+      try {
+        const j = await api('foto', { fotoId: b.dataset.foto });
+        m.querySelector('.area').innerHTML = '<img alt="">';
+        m.querySelector('img').src = 'data:' + j.mime + ';base64,' + j.base64;
+      } catch (e) { m.remove(); toast(e.message, 4000); }
+    });
+    caixa.querySelectorAll('[data-exc]').forEach(b => b.onclick = async () => {
+      if (!confirm('Excluir este registro? As fotos dele vão para a lixeira do Drive.')) return;
+      b.disabled = true;
+      try { await api('excluir', { uid: b.dataset.exc }); toast('Registro excluído.'); carregarHistorico(a, v); carregarDados(true); }
+      catch (e) { b.disabled = false; toast(e.message, 4000); }
+    });
+  };
+  try {
+    const j = await api('historico', { alunoId: a.id });
+    if (VISTA.atual !== v) return;
+    h += j.registros.map(r => htmlReg(r, false)).join('');
+    if (!h) h = '<p class="vazio">Ainda não há registros para este aluno.</p>';
+    if (j.pasta) h += `<p style="text-align:center"><a class="link" href="${esc(j.pasta)}" target="_blank" rel="noopener">Abrir a pasta de fotos no Drive</a></p>`;
+    caixa.innerHTML = h;
+  } catch (e) {
+    if (VISTA.atual !== v) return;
+    caixa.innerHTML = h + `<p class="vazio">${esc(e.rede ? 'Sem internet para mostrar o histórico.' : e.message)}</p>`;
+  }
+  ligar();
+}
+
+/* ================================================================
+   Registro da turma (vários alunos de uma vez)
+   ================================================================ */
+function telaLote(v) {
+  $('#titulo').textContent = 'Atividade ' + v.turma;
+  const alunos = alunosDa(v.turma);
+  if (!v.form) {
+    const dia = diaGet(v.turma, v.disc) || {};
+    v.form = { data: hoje(), tipo: dia.tipo || 'Caderno', atividade: dia.atividade || '', marcas: {}, fotos: {} };
+  }
+  const f = v.form;
+  $('#app').innerHTML = `
+    <div class="cartao">
+      <div class="linha">
+        <div><label class="rot" for="lData">Data da aula</label><input type="date" id="lData" value="${esc(f.data)}"></div>
+        <div><label class="rot">Disciplina</label><input type="text" value="${esc(v.disc)}" disabled></div>
+      </div>
+      <label class="rot">Tipo</label>${chipsHTML('tipo', TIPOS, f.tipo)}
+      <label class="rot" for="lAtiv">Atividade</label>
+      <input type="text" id="lAtiv" placeholder="Ex.: Questionário do capítulo 3" value="${esc(f.atividade)}" maxlength="300">
+      <div class="linha" style="margin-top:12px">
+        <button class="btn sec" id="lTodosFez">Marcar todos como Fez</button>
+        <button class="btn sec" id="lLimpar">Limpar marcações</button>
+      </div>
+    </div>
+    <div class="lote" id="lAlunos"></div>
+    <div class="barra"><div class="inner"><button class="btn largo" id="lSalvar">Salvar</button></div></div>`;
+  const topo = $('#app .cartao');
+  ligarChips(topo, (campo, val) => { f[campo] = val; }, false);
+  $('#lData').onchange = e => { f.data = e.target.value; };
+  $('#lAtiv').oninput = e => { f.atividade = e.target.value; };
+
+  const contar = () => {
+    const n = alunos.filter(a => f.marcas[a.id] || (f.fotos[a.id] && f.fotos[a.id].length)).length;
+    $('#lSalvar').textContent = n ? 'Salvar ' + n + (n === 1 ? ' registro' : ' registros') : 'Salvar';
+    v.sujo = n > 0;
+  };
+  const pintaAluno = a => {
+    const el = document.getElementById('al_' + a.id);
+    const fotos = f.fotos[a.id] || [];
+    el.innerHTML = `
+      <div class="topoal"><div class="num" style="min-width:28px;height:28px;border-radius:50%;background:var(--claro);color:var(--verde);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">${esc(a.num || '?')}</div>
+        <div class="nome">${esc(a.nome)}</div>
+        <button class="cam" data-acao="cam">&#128247;${fotos.length ? ' ' + fotos.length : ''}</button></div>
+      ${chipsHTML('realizacao', REALIZACAO, f.marcas[a.id] || '', true)}
+      ${fotos.length ? '<div class="fotos">' + fotos.map((u, i) => `<div class="mini"><img src="${u}" alt=""><button data-i="${i}" aria-label="Remover">&times;</button></div>`).join('') + '</div>' : ''}`;
+    ligarChips(el, (campo, val) => { if (val) f.marcas[a.id] = val; else delete f.marcas[a.id]; contar(); }, true);
+    el.querySelector('[data-acao=cam]').onclick = () => pedirFotos('camera', urls => {
+      const lista = f.fotos[a.id] = f.fotos[a.id] || [];
+      lista.push(...urls.slice(0, Math.max(0, MAX_FOTOS - lista.length)));
+      if (!f.marcas[a.id]) f.marcas[a.id] = 'Fez';
+      pintaAluno(a); contar();
+    });
+    el.querySelectorAll('.mini button').forEach(b => b.onclick = () => { fotos.splice(Number(b.dataset.i), 1); pintaAluno(a); contar(); });
+    el.querySelectorAll('.mini img').forEach((im, i) => im.onclick = () => verFotoModal(fotos[i], a.nome));
+  };
+  $('#lAlunos').innerHTML = alunos.map(a => `<div class="aluno" id="al_${esc(a.id)}"></div>`).join('') || '<p class="vazio">Nenhum aluno nesta turma.</p>';
+  alunos.forEach(pintaAluno);
+  contar();
+
+  $('#lTodosFez').onclick = () => { alunos.forEach(a => { f.marcas[a.id] = 'Fez'; pintaAluno(a); }); contar(); toast('Agora ajuste quem não fez ou faltou.'); };
+  $('#lLimpar').onclick = () => { if (!confirm('Limpar todas as marcações e fotos desta tela?')) return; f.marcas = {}; f.fotos = {}; alunos.forEach(pintaAluno); contar(); };
+
+  $('#lSalvar').onclick = async () => {
+    const alvo = alunos.filter(a => f.marcas[a.id] || (f.fotos[a.id] && f.fotos[a.id].length));
+    if (!alvo.length) { toast('Marque pelo menos um aluno.'); return; }
+    if (!f.atividade.trim()) { toast('Escreva qual foi a atividade.'); $('#lAtiv').focus(); return; }
+    if (!confirm('Salvar ' + alvo.length + ' registro(s) de "' + f.atividade.trim() + '"?')) return;
+    const base = Date.now();
+    for (let i = 0; i < alvo.length; i++) {
+      const a = alvo[i];
+      await DB.put({
+        uid: novoId(), criado: base + i, alunoId: a.id, alunoNome: a.nome, turma: a.turma,
+        dataAula: f.data, disciplina: v.disc, tipo: f.tipo, atividade: f.atividade.trim(),
+        realizacao: f.marcas[a.id] || '', participacao: '', obs: '',
+        fotos: (f.fotos[a.id] || []).map(u => ({ mime: 'image/jpeg', base64: u.split(',')[1] }))
+      });
+    }
+    if (f.data === hoje()) diaSet(v.turma, v.disc, { tipo: f.tipo, atividade: f.atividade.trim() });
+    v.sujo = false; v.form = null;
+    await atualizarFila();
+    toast(alvo.length + ' registro(s) guardados. Enviando...');
+    voltar();
+    enviarFila();
+  };
+}
+
+/* ================================================================
+   Pendentes (fila de envio)
+   ================================================================ */
+async function telaPendentes() {
+  $('#titulo').textContent = 'Pendentes';
+  await atualizarFila();
+  if (!FILA.length) { $('#app').innerHTML = '<div class="vazio">Tudo enviado. Nenhum registro esperando.</div>'; return; }
+  $('#app').innerHTML = `
+    <div class="cartao"><p class="aviso" style="margin-top:0">Estes registros estão guardados no aparelho e ainda não chegaram à planilha.</p>
+      <button class="btn largo" id="pEnviar">Enviar agora</button></div>
+    ${FILA.map(r => `<div class="reg">
+      <div class="cab"><span>${esc(dataBR(r.dataAula))} · ${esc(r.turma)} · ${esc(r.disciplina)}</span>
+        <span class="selo ${r.erro ? 'erro' : 'pend'}">${r.erro ? 'erro' : 'na fila'}</span></div>
+      <div class="ativ">${esc(r.alunoNome)}</div>
+      <div class="aviso">${esc(r.atividade || r.tipo)}${r.realizacao ? ' · ' + esc(r.realizacao) : ''}${r.fotos && r.fotos.length ? ' · ' + r.fotos.length + ' foto(s)' : ''}</div>
+      ${r.erro ? `<div class="obs" style="color:var(--naofez)">${esc(r.erro)}</div>` : ''}
+      <div class="acoesreg"><button class="link verm" data-desc="${esc(r.uid)}">Descartar</button></div>
+    </div>`).join('')}`;
+  $('#pEnviar').onclick = async () => {
+    FILA.forEach(x => { delete x.erro; });
+    for (const x of FILA) await DB.put(x);
+    await enviarFila();
+    telaPendentes();
+  };
+  $('#app').querySelectorAll('[data-desc]').forEach(b => b.onclick = async () => {
+    if (!confirm('Descartar este registro? Ele não será enviado.')) return;
+    await DB.del(b.dataset.desc); telaPendentes();
+  });
+}
+
+/* ================================================================
+   Início
+   ================================================================ */
+(async function iniciar() {
+  try { await atualizarFila(); } catch (e) { /* navegador sem IndexedDB */ }
+  history.replaceState({ n: 1 }, '');
+  if (!localStorage.getItem(LS.url) || !localStorage.getItem(LS.chave)) {
+    VISTA.pilha = [{ tipo: 'config' }];
+  } else {
+    VISTA.pilha = [{ tipo: 'inicio' }];
+    carregarDados(true);
+    enviarFila();
+  }
+  VISTA.atual = VISTA.pilha[0];
+  desenhar();
+})();
+</script>
+</body>
+</html>
